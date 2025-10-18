@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Editor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/monokai.min.css"
+    />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/htmlmixed/htmlmixed.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/javascript/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/css/css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/xml/xml.min.js"></script>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+  </head>
+  <body class="h-screen flex flex-col bg-gray-900 text-white overflow-hidden">
+    <!-- 顶部工具栏 -->
+    <header
+      id="app-toolbar"
+      class="h-10 bg-gray-800 flex justify-between items-center px-2 gap-1"
+    >
+      <button
+        id="app-undo-btn"
+        class="text-gray-400 hover:text-green-400 transition-colors"
+      >
+        <i class="fas fa-undo"></i>
+      </button>
+      <button
+        id="app-redo-btn"
+        class="text-gray-400 hover:text-green-400 transition-colors"
+      >
+        <i class="fas fa-redo"></i>
+      </button>
+      <button
+        id="app-save-btn"
+        class="text-gray-400 hover:text-green-400 transition-colors"
+      >
+        <i class="fas fa-save"></i>
+      </button>
+      <button
+        id="app-copy-btn"
+        class="text-gray-400 hover:text-green-400 transition-colors"
+      >
+        <i class="fas fa-copy"></i>
+      </button>
+      <button
+        id="app-clear-btn"
+        class="text-gray-400 hover:text-green-400 transition-colors"
+      >
+        <i class="fas fa-trash"></i>
+      </button>
+      <button
+        id="app-run-btn"
+        class="text-gray-400 hover:text-green-400 transition-colors"
+      >
+        <i class="fas fa-play"></i>
+      </button>
+    </header>
+
+    <!-- 中部编辑器区域 -->
+    <main class="flex-1 overflow-hidden">
+      <textarea id="app-editor" class="hidden"></textarea>
+    </main>
+
+    <!-- 底部状态栏 -->
+    <footer class="h-8 bg-gray-800"></footer>
+
+    <script>
+      "use strict";
+
+      const StorageModule = (() => {
+        const STORAGE_KEY = "ai-editor-content";
+
+        const save = (content) => {
+          localStorage.setItem(STORAGE_KEY, content);
+        };
+
+        const load = () => {
+          return localStorage.getItem(STORAGE_KEY) || "";
+        };
+
+        return { save, load };
+      })();
+
+      const EditorModule = (() => {
+        let editor = null;
+
+        const getEditorContent = () => editor.getValue();
+
+        const init = () => {
+          const textarea = document.getElementById("app-editor");
+
+          editor = CodeMirror.fromTextArea(textarea, {
+            mode: "htmlmixed",
+            theme: "monokai",
+            lineNumbers: true,
+            lineWrapping: true,
+            indentUnit: 2,
+            tabSize: 2,
+            indentWithTabs: false,
+          });
+
+          // 设置编辑器高度以填充容器
+          editor.setSize("100%", "100%");
+
+          // 加载保存的内容
+          const savedContent = StorageModule.load();
+          if (savedContent) {
+            editor.setValue(savedContent);
+          }
+
+          // 绑定按钮事件
+          bindButtonEvents();
+
+          return editor;
+        };
+
+        const bindButtonEvents = () => {
+          // 使用事件委托处理所有按钮点击
+          document
+            .getElementById("app-toolbar")
+            .addEventListener("click", (event) => {
+              const target = event.target.closest("button");
+              if (!target) return;
+
+              const buttonId = target.id;
+
+              switch (buttonId) {
+                case "app-undo-btn":
+                  editor.undo();
+                  break;
+                case "app-redo-btn":
+                  editor.redo();
+                  break;
+                case "app-save-btn":
+                  StorageModule.save(getEditorContent());
+                  break;
+                case "app-copy-btn":
+                  navigator.clipboard.writeText(getEditorContent());
+                  break;
+                case "app-clear-btn":
+                  editor.setValue("");
+                  break;
+                case "app-run-btn":
+                  const blob = new Blob([getEditorContent()], {
+                    type: "text/html",
+                  });
+                  const url = URL.createObjectURL(blob);
+                  window.open(url, "_blank");
+                  setTimeout(() => URL.revokeObjectURL(url), 3000);
+                  break;
+              }
+            });
+        };
+
+        return {
+          init,
+          getEditorContent,
+          getEditor: () => editor,
+        };
+      })();
+
+      // 初始化应用
+      document.addEventListener("DOMContentLoaded", () => {
+        EditorModule.init();
+      });
+    </script>
+  </body>
+</html>
